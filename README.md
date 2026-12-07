@@ -176,7 +176,7 @@ The project is designed to run at or near **$0** on the AWS Free plan.
 
 - **Vishvesh Sharma**: [GitHub](https://github.com/VishveshSharma2005) · [LinkedIn](https://www.linkedin.com/in/vishvesh-sharma-ai)
 
-- **<Shreya Nirmal>**: [GitHub](https://github.com/shreyanirmal671)
+- **Shreya Nirmal**: [GitHub](https://github.com/shreyanirmal671)
 
 ---
 
