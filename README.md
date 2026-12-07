@@ -174,8 +174,9 @@ The project is designed to run at or near **$0** on the AWS Free plan.
 
 ## Team
 
-- **<Owner name>**: [GitHub](https://github.com/shreyanirmal671)
 - **Vishvesh Sharma**: [GitHub](https://github.com/VishveshSharma2005) · [LinkedIn](https://www.linkedin.com/in/vishvesh-sharma-ai)
+
+- **<Shreya Nirmal>**: [GitHub](https://github.com/shreyanirmal671)
 
 ---
 
