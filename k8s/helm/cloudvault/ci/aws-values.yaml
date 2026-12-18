@@ -1,0 +1,33 @@
+# Example values for the EC2/k3s track with AWS storage and Cognito. Placeholders only;
+# the real names come from Terraform outputs in the AWS phase. Also used by CI to lint
+# the autoscaling path of the chart.
+backend:
+  image:
+    repository: 123456789012.dkr.ecr.ap-south-1.amazonaws.com/cloudvault-backend
+    tag: "0.1.0"
+  replicaCount: 2
+  persistence:
+    enabled: false
+  config:
+    STORAGE_BACKEND: aws
+    AUTH_MODE: cognito
+    S3_BUCKET: cloudvault-dev-files-example
+    DYNAMODB_TABLE: cloudvault-dev
+    SNS_TOPIC_ARN: arn:aws:sns:ap-south-1:123456789012:cloudvault-dev-alerts
+    COGNITO_USER_POOL_ID: ap-south-1_EXAMPLE
+    COGNITO_APP_CLIENT_ID: exampleclientid
+
+frontend:
+  image:
+    repository: 123456789012.dkr.ecr.ap-south-1.amazonaws.com/cloudvault-frontend
+    tag: "0.1.0"
+  config:
+    authMode: cognito
+    cognitoDomain: https://cloudvault-dev.auth.ap-south-1.amazoncognito.com
+    cognitoClientId: exampleclientid
+    redirectUri: https://cloudvault.example.com/
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4

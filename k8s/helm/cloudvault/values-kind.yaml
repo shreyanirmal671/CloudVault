@@ -1,0 +1,25 @@
+# Local testing on kind: images loaded with `kind load docker-image`, no Ingress
+# controller (use kubectl port-forward), no persistence, no autoscaling.
+backend:
+  image:
+    repository: cloudvault-backend
+    tag: local
+    pullPolicy: Never
+  persistence:
+    enabled: false
+  config:
+    CORS_ORIGINS: "http://localhost:3000"
+
+frontend:
+  image:
+    repository: cloudvault-frontend
+    tag: local
+    pullPolicy: Never
+  config:
+    apiBaseUrl: "http://localhost:8000"
+
+ingress:
+  enabled: false
+
+autoscaling:
+  enabled: false
