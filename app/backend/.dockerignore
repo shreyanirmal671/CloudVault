@@ -1,0 +1,16 @@
+# Only the app code and requirements go into the image.
+.venv/
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+tests/
+data/
+*.db
+.env
+.env.*
+!.env.example
+Dockerfile*
+.dockerignore

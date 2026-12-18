@@ -1,0 +1,32 @@
+[project]
+name = "cloudvault-backend"
+version = "0.1.0"
+description = "CloudVault API, upload worker and security remediation functions"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = ["B008"]  # FastAPI uses function calls (Depends) in argument defaults
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S108"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --cov=app --cov=workers --cov=security --cov-report=term-missing"
+filterwarnings = [
+    # Starlette suggests httpx2 for its TestClient; httpx still works and is what the spec asks for.
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+skip_covered = true

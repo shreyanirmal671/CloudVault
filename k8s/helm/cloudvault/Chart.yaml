@@ -1,0 +1,8 @@
+apiVersion: v2
+name: cloudvault
+description: CloudVault secure file sharing (FastAPI backend + React frontend) for Kubernetes / k3s
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords: [file-sharing, fastapi, react]
+home: https://github.com/shreyanirmal671/CloudVault

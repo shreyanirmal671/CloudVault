@@ -4,7 +4,7 @@
 
 Users sign up, upload files, create share links that expire automatically, and get an email when someone downloads a file. The app is kept simple on purpose; the cloud architecture is the real project.
 
-> **Status:** 🚧 In progress. See the [Roadmap](#roadmap) for what is done and what is next.
+> **Status:** 🚧 In progress. The app, Docker setup, Helm chart and CI run locally; nothing is deployed on AWS yet. See the [Roadmap](#roadmap) for what is done and what is next.
 >
 > **Live demo:** _coming soon_ · **Demo video:** _coming soon_
 
@@ -94,18 +94,21 @@ More detail in [`docs/decisions.md`](docs/decisions.md).
 ```
 cloudvault/
 ├── app/
-│   ├── backend/          FastAPI code, Dockerfile, tests
-│   └── frontend/         React page
-├── infra/
-│   ├── modules/          network, storage, database, auth, api, frontend, events, security, monitoring
-│   └── envs/
-│       ├── dev/
-│       └── prod/
+│   ├── backend/                FastAPI API (Python 3.12)
+│   │   ├── app/                routes, auth, settings, storage interfaces (local + AWS)
+│   │   ├── workers/            upload worker Lambda (S3 event → check → tag)
+│   │   ├── security/           auto-remediation Lambda (CloudTrail events)
+│   │   ├── tests/              pytest + moto (fake AWS), 80% coverage gate
+│   │   ├── Dockerfile          Uvicorn image for docker-compose and Kubernetes
+│   │   └── Dockerfile.lambda   Lambda image (API, worker and remediation handlers)
+│   └── frontend/               React + Vite + TypeScript page, served by nginx
+├── infra/                      Terraform (AWS phase, not written yet)
 ├── k8s/
-│   └── helm/cloudvault/  Helm chart for the Kubernetes track
-├── .github/workflows/    CI and deployment pipelines
-├── docs/                 architecture diagram, screenshots, design decisions
+│   └── helm/cloudvault/        Helm chart: Deployments, Services, Ingress, ConfigMap, Secret, HPA
+├── .github/workflows/ci.yml    lint, tests, frontend build, Docker builds, helm lint
+├── docs/                       design decisions, API reference, local Kubernetes guide
 ├── docker-compose.yml
+├── Makefile                    make dev / test / lint / build / kind-up / kind-deploy
 └── README.md
 ```
 
@@ -113,20 +116,52 @@ cloudvault/
 
 ## Run it locally
 
-Requirements: Docker Desktop and Git.
+Everything runs on a laptop for free: files are stored on disk, metadata in SQLite, and login
+is a simple dev mode (pick any user name). No AWS account is needed.
+
+**With Docker** (Docker Desktop and Git):
 
 ```bash
-git clone https://github.com/<owner>/cloudvault.git
-cd cloudvault
+git clone https://github.com/shreyanirmal671/CloudVault.git
+cd CloudVault
 docker compose up --build
 ```
 
 - Web page: http://localhost:3000
 - API docs: http://localhost:8000/docs
 
+Data is kept in the `cloudvault-data` volume; `docker compose down -v` wipes it.
+
+**Without Docker** (Python 3.12 and Node.js LTS), in two terminals:
+
+```bash
+# API on http://localhost:8000
+cd app/backend
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+uvicorn app.main:create_app --factory --reload
+
+# Web page on http://localhost:5173
+cd app/frontend
+npm ci && npm run dev
+```
+
+**Tests and checks:**
+
+```bash
+cd app/backend && pytest && ruff check . && ruff format --check .
+cd app/frontend && npm run lint && npm run typecheck && npm run build
+```
+
+**Kubernetes on the laptop** with kind and Helm: see [`docs/local-kubernetes.md`](docs/local-kubernetes.md).
+
+API reference with examples: [`docs/api.md`](docs/api.md).
+
 ---
 
 ## Deploy to AWS
+
+> Coming in the AWS phase: the Terraform in `infra/` is not written yet. The steps below are the plan.
 
 Requirements: an AWS account, AWS CLI v2 and Terraform.
 

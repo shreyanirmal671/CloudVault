@@ -1,0 +1,7 @@
+# Test and lint tools (pinned). Not installed in the Docker images.
+-r requirements.txt
+pytest==9.2.0
+pytest-cov==7.1.0
+httpx==0.29.0
+moto[s3,dynamodb,sns,sqs,ec2]==5.2.7
+ruff==0.17.8

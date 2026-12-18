@@ -1,0 +1,6 @@
+# Keep LF line endings in the repo and in checkouts, so files copied into Linux
+# containers (Dockerfiles, shell scripts, nginx config) work from Windows too.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary

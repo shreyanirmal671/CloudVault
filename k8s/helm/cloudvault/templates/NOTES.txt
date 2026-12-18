@@ -1,0 +1,23 @@
+CloudVault {{ .Chart.AppVersion }} is installed as release "{{ .Release.Name }}".
+Storage: {{ .Values.backend.config.STORAGE_BACKEND | default "local" }} · Auth: {{ .Values.backend.config.AUTH_MODE | default "dev" }}
+
+{{- if .Values.ingress.enabled }}
+
+Open the app through the Ingress ({{ .Values.ingress.className }}):
+  {{ if .Values.ingress.host }}http://{{ .Values.ingress.host }}/{{ else }}http://<node public IP>/{{ end }}
+{{- else }}
+
+Open the app with port-forwards (two terminals):
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "cloudvault.backendName" . }} 8000:{{ .Values.backend.service.port }}
+{{- if .Values.frontend.enabled }}
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "cloudvault.frontendName" . }} 3000:{{ .Values.frontend.service.port }}
+Then browse to http://localhost:3000 (API health: http://localhost:8000/api/health).
+{{- end }}
+{{- end }}
+
+Check it: helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+{{- if and .Values.ingress.enabled (eq (.Values.backend.config.AUTH_MODE | default "dev") "dev") }}
+
+WARNING: AUTH_MODE=dev with an Ingress. Anyone who can reach the Ingress can act as any
+user by setting the X-Dev-User header. Use AUTH_MODE=cognito on any public address.
+{{- end }}
