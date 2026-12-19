@@ -6,7 +6,7 @@
 FROM public.ecr.aws/lambda/python:3.12
 
 COPY requirements.txt ${LAMBDA_TASK_ROOT}/
-RUN pip install --no-cache-dir --requirement ${LAMBDA_TASK_ROOT}/requirements.txt --target "${LAMBDA_TASK_ROOT}"
+RUN pip install --no-cache-dir --default-timeout=120 --retries 10 --requirement ${LAMBDA_TASK_ROOT}/requirements.txt --target "${LAMBDA_TASK_ROOT}"
 
 COPY app ${LAMBDA_TASK_ROOT}/app
 COPY workers ${LAMBDA_TASK_ROOT}/workers
