@@ -33,3 +33,10 @@ Add a row whenever you make a choice someone might ask about in an interview.
 | 14 | **Helm chart refuses combinations that cannot work** (HPA or several replicas with local storage, AWS mode without bucket/table, Cognito without ids) | Fails at `helm template` time instead of producing pods that silently lose data | Documenting the rules only |
 | 15 | **Traefik Ingress by default** | It ships with k3s, so no extra controller to install on the small EC2 instance | ingress-nginx: popular, but one more component to run |
 | 16 | **Frontend reads `/config.json` at runtime** | One build works locally, on kind, on k3s and on S3 + CloudFront; Helm mounts it from a ConfigMap | Build-time `VITE_*` variables: a rebuild per environment |
+
+## AWS deployment
+
+| # | Decision | Why | Alternative considered |
+| --- | --- | --- | --- |
+| 17 | **Region: `ap-southeast-2` (Sydney)** | The Free plan project is locked to one region | `ap-south-1` (Mumbai), the region first planned in the roadmap |
+| 18 | **Frontend hosted on AWS Amplify Hosting (zip upload)** | CloudFront was blocked on the new account pending AWS verification | S3 + CloudFront |
