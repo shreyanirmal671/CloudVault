@@ -1,0 +1,14 @@
+# Run the backend against real AWS (S3 + DynamoDB) instead of local disk.
+# Use with: docker compose -f docker-compose.yml -f docker-compose.aws.yml up -d --build
+services:
+  backend:
+    environment:
+      STORAGE_BACKEND: aws
+      AWS_REGION: ap-southeast-2
+      AWS_DEFAULT_REGION: ap-southeast-2
+      S3_BUCKET: cloudvault-dev-files-9824544488
+      DYNAMODB_TABLE: cloudvault-dev
+      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+      AWS_CONFIG_FILE: /aws/config
+    volumes:
+      - ${USERPROFILE}/.aws:/aws:ro
