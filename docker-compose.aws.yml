@@ -12,3 +12,6 @@ services:
       AWS_CONFIG_FILE: /aws/config
     volumes:
       - ${USERPROFILE}/.aws:/aws:ro
+  frontend:
+    volumes:
+      - ./app/frontend/config.aws.json:/usr/share/nginx/html/config.json:ro
