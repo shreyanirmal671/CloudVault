@@ -1,0 +1,14 @@
+output "worker_name" {
+  description = "Name of the upload worker Lambda function."
+  value       = aws_lambda_function.worker.function_name
+}
+
+output "dlq_url" {
+  description = "URL of the dead-letter queue for uploads that could not be processed."
+  value       = aws_sqs_queue.dlq.id
+}
+
+output "dlq_arn" {
+  description = "ARN of the dead-letter queue."
+  value       = aws_sqs_queue.dlq.arn
+}
