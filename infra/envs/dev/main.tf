@@ -47,5 +47,8 @@ module "api" {
 module "github_oidc" {
   source = "../../modules/github-oidc"
 
-  github_repo = "shreyanirmal671/CloudVault"
+  # GitHub's new subject format includes the owner and repository IDs
+  # (owner@<id>/repo@<id>). The IDs stay the same even if the repo or the
+  # account is renamed, so a renamed or re-created look-alike cannot match.
+  allowed_subjects = ["repo:shreyanirmal671@236215836/CloudVault@1484660201:*"]
 }

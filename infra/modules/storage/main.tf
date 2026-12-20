@@ -5,6 +5,9 @@ locals {
 }
 
 resource "aws_s3_bucket" "files" {
+  #checkov:skip=CKV_AWS_18: Access logging needs a second bucket and costs money; CloudTrail covers what we need
+  #checkov:skip=CKV_AWS_144: Cross-region replication doubles storage cost; not needed for a learning project
+  #checkov:skip=CKV_AWS_145: A customer-managed KMS key costs money; SSE-S3 (AES-256) is enabled below
   bucket        = local.bucket_name
   force_destroy = var.force_destroy
 }
@@ -77,4 +80,10 @@ resource "aws_s3_bucket_lifecycle_configuration" "files" {
 
   # Lifecycle rules for noncurrent versions need versioning switched on first.
   depends_on = [aws_s3_bucket_versioning.files]
+}
+
+# Sends "object created" events to EventBridge (free), where the upload worker will pick them up.
+resource "aws_s3_bucket_notification" "files" {
+  bucket      = aws_s3_bucket.files.id
+  eventbridge = true
 }

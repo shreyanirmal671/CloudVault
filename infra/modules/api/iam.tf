@@ -22,6 +22,12 @@ resource "aws_iam_role_policy_attachment" "basic_execution" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
+# Lets the function send X-Ray traces.
+resource "aws_iam_role_policy_attachment" "xray" {
+  role       = aws_iam_role.api.name
+  policy_arn = "arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess"
+}
+
 # What the role may do: only the exact actions the API code uses.
 data "aws_iam_policy_document" "data_access" {
   statement {

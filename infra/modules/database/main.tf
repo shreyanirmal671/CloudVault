@@ -1,4 +1,6 @@
 resource "aws_dynamodb_table" "main" {
+  #checkov:skip=CKV_AWS_28: Point-in-time recovery costs extra; dev data is test data
+  #checkov:skip=CKV_AWS_119: A customer-managed KMS key costs money; DynamoDB already encrypts with an AWS-owned key
   name         = "cloudvault-${var.env}"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "PK"
