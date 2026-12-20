@@ -1,0 +1,100 @@
+name: Deploy dev
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+# One deploy at a time, and never cancel one midway (it could leave the
+# Terraform state locked or AWS half-updated).
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Log in to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-southeast-2
+
+      # ---------- Backend image ----------
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the backend image
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/cloudvault-backend:${{ github.sha }}
+        run: |
+          # --provenance=false: Lambda rejects multi-manifest image indexes.
+          docker build \
+            --platform linux/amd64 \
+            --provenance=false \
+            -f app/backend/Dockerfile.lambda \
+            -t "$IMAGE" \
+            app/backend
+          docker push "$IMAGE"
+
+      # ---------- Infrastructure ----------
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform init
+        working-directory: infra/envs/dev
+        run: terraform init -input=false
+
+      - name: Terraform apply
+        working-directory: infra/envs/dev
+        run: terraform apply -auto-approve -input=false -var="image_tag=${IMAGE_TAG}"
+
+      # ---------- Frontend ----------
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: app/frontend/package-lock.json
+
+      - name: Build the frontend
+        working-directory: app/frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Deploy the frontend to Amplify
+        shell: pwsh
+        run: ./infra/scripts/deploy-frontend.ps1 -Env dev
+
+      # ---------- Smoke test ----------
+      - name: Smoke test the API
+        working-directory: infra/envs/dev
+        run: |
+          api_url="$(terraform output -raw api_url)"
+          url="${api_url%/}/api/health"
+          for attempt in 1 2 3 4 5; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$url" || true)"
+            echo "Attempt $attempt: $url -> HTTP $code"
+            if [ "$code" = "200" ]; then
+              echo "API is healthy."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$url did not return HTTP 200"
+          exit 1
