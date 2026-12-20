@@ -55,6 +55,11 @@ override.tf.json
 terraform.rc
 *.auto.tfvars
 terraform.tfvars
+*.secret.tfvars
+secrets.tfvars
+# infra/envs/dev/terraform.tfvars holds no secrets, so it is committed.
+!infra/envs/dev/terraform.tfvars
+# .terraform.lock.hcl is NOT ignored: commit it so everyone gets the same provider versions.
 
 # --- Kubernetes / Helm ---
 kubeconfig
