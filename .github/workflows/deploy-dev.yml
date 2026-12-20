@@ -24,6 +24,7 @@ jobs:
     environment: dev
     env:
       IMAGE_TAG: ${{ github.sha }}
+      TF_VAR_notification_email: ${{ vars.NOTIFICATION_EMAIL }}
     steps:
       - uses: actions/checkout@v5
 

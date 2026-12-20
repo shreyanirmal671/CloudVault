@@ -38,6 +38,7 @@ resource "aws_lambda_function" "api" {
       S3_BUCKET             = var.bucket_name
       DYNAMODB_TABLE        = var.table_name
       CORS_ORIGINS          = join(",", var.cors_origins)
+      SNS_TOPIC_ARN         = var.sns_topic_arn
     }
   }
 
