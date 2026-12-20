@@ -42,3 +42,9 @@ module "api" {
   cognito_client_id    = module.auth.client_id
   cors_origins         = ["http://localhost:3000", module.frontend.frontend_url]
 }
+
+module "github_oidc" {
+  source = "../../modules/github-oidc"
+
+  github_repo = "shreyanirmal671/CloudVault"
+}

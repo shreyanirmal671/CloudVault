@@ -52,3 +52,8 @@ output "amplify_branch_name" {
   description = "Amplify branch that serves the website."
   value       = module.frontend.branch_name
 }
+
+output "github_actions_role_arn" {
+  description = "ARN of the role GitHub Actions assumes (save it as the AWS_ROLE_ARN repository variable)."
+  value       = module.github_oidc.role_arn
+}
