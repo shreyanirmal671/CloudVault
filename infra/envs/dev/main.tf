@@ -1,8 +1,16 @@
+# The frontend module depends on nothing else, so the other modules can use
+# its address without creating a dependency cycle.
+module "frontend" {
+  source = "../../modules/frontend"
+
+  env = var.env
+}
+
 module "storage" {
   source = "../../modules/storage"
 
   env                  = var.env
-  cors_allowed_origins = var.cors_allowed_origins
+  cors_allowed_origins = concat(var.cors_allowed_origins, [module.frontend.frontend_url])
   force_destroy        = var.force_destroy
 }
 
@@ -17,8 +25,8 @@ module "auth" {
   source = "../../modules/auth"
 
   env           = var.env
-  callback_urls = ["http://localhost:3000/"]
-  logout_urls   = ["http://localhost:3000/"]
+  callback_urls = ["http://localhost:3000/", "${module.frontend.frontend_url}/"]
+  logout_urls   = ["http://localhost:3000/", "${module.frontend.frontend_url}/"]
 }
 
 module "api" {
@@ -32,5 +40,5 @@ module "api" {
   table_name           = module.database.table_name
   cognito_user_pool_id = module.auth.user_pool_id
   cognito_client_id    = module.auth.client_id
-  cors_origins         = ["http://localhost:3000"]
+  cors_origins         = ["http://localhost:3000", module.frontend.frontend_url]
 }

@@ -37,3 +37,18 @@ output "cognito_domain_url" {
   description = "Full https URL of the Cognito hosted sign-in domain."
   value       = module.auth.domain_url
 }
+
+output "frontend_url" {
+  description = "Public https address of the website."
+  value       = module.frontend.frontend_url
+}
+
+output "amplify_app_id" {
+  description = "ID of the Amplify app."
+  value       = module.frontend.app_id
+}
+
+output "amplify_branch_name" {
+  description = "Amplify branch that serves the website."
+  value       = module.frontend.branch_name
+}

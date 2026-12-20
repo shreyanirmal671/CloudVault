@@ -6,7 +6,7 @@ services:
       STORAGE_BACKEND: aws
       AWS_REGION: ap-southeast-2
       AWS_DEFAULT_REGION: ap-southeast-2
-      S3_BUCKET: cloudvault-dev-files-9824544488
+      S3_BUCKET: cloudvault-dev-files-965480031022
       DYNAMODB_TABLE: cloudvault-dev
       AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
       AWS_CONFIG_FILE: /aws/config
