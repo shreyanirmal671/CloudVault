@@ -12,3 +12,8 @@ output "dlq_arn" {
   description = "ARN of the dead-letter queue."
   value       = aws_sqs_queue.dlq.arn
 }
+
+output "downloads_topic_arn" {
+  description = "ARN of the SNS topic for download notifications."
+  value       = aws_sns_topic.downloads.arn
+}

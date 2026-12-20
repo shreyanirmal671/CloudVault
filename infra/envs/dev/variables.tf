@@ -27,3 +27,9 @@ variable "force_destroy" {
   type        = bool
   default     = true
 }
+
+variable "notification_email" {
+  description = "Email for download notifications. Set by the GitHub variable NOTIFICATION_EMAIL (TF_VAR_notification_email), so the address never sits in the repo."
+  type        = string
+  default     = ""
+}

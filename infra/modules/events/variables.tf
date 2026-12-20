@@ -32,3 +32,9 @@ variable "table_arn" {
   description = "ARN of the DynamoDB table."
   type        = string
 }
+
+variable "notification_email" {
+  description = "Email address that receives download notifications. Empty means no subscription."
+  type        = string
+  default     = ""
+}

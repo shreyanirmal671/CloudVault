@@ -21,6 +21,8 @@ concurrency:
 jobs:
   terraform:
     runs-on: ubuntu-latest
+    env:
+      TF_VAR_notification_email: ${{ vars.NOTIFICATION_EMAIL }}
     defaults:
       run:
         working-directory: infra/envs/dev

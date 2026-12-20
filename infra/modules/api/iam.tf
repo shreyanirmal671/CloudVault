@@ -62,6 +62,14 @@ data "aws_iam_policy_document" "data_access" {
     ]
     resources = [var.table_arn]
   }
+
+  # Email the owner when someone downloads a shared file.
+  statement {
+    sid       = "DownloadNotifications"
+    effect    = "Allow"
+    actions   = ["sns:Publish"]
+    resources = [var.sns_topic_arn]
+  }
 }
 
 resource "aws_iam_role_policy" "data_access" {

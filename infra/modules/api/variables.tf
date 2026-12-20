@@ -43,3 +43,8 @@ variable "cors_origins" {
   description = "Web origins allowed to call the API from a browser."
   type        = list(string)
 }
+
+variable "sns_topic_arn" {
+  description = "SNS topic the API publishes download notifications to."
+  type        = string
+}
