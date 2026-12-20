@@ -33,10 +33,11 @@ module "api" {
   source = "../../modules/api"
 
   env        = var.env
+  image_tag  = var.image_tag
   bucket_arn = module.storage.bucket_arn
   table_arn  = module.database.table_arn
 
-  bucket_name          = module.storage.bucket_name
+  bucket_name         = module.storage.bucket_name
   table_name           = module.database.table_name
   cognito_user_pool_id = module.auth.user_pool_id
   cognito_client_id    = module.auth.client_id

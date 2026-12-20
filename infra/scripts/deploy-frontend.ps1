@@ -5,7 +5,8 @@
 .DESCRIPTION
   Reads the Terraform outputs, writes the matching config.json into a copy of
   the build, zips it and uploads it to the Amplify branch as a manual deploy.
-  Needs only the AWS CLI, Terraform and the tar.exe that ships with Windows.
+  Needs only the AWS CLI and Terraform, plus the tar.exe that ships with
+  Windows, or the zip command on Linux and macOS (as in GitHub Actions).
 
 .EXAMPLE
   cd app/frontend; npm run build; cd ../..
@@ -71,12 +72,27 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $siteDir "config.json"), $configJson, (New-Object System.Text.UTF8Encoding($false)))
 
     Write-Host "Zipping..."
-    # Windows' own tar.exe (bsdtar) can write zip files; Git's tar cannot.
-    $tarExe = Join-Path $env:SystemRoot "System32\tar.exe"
-    if (-not (Test-Path $tarExe)) { $tarExe = "tar" }
-    $items = Get-ChildItem -Path $siteDir -Name
-    & $tarExe -a -c -f $zipPath -C $siteDir @items
-    if ($LASTEXITCODE -ne 0) { throw "tar failed to create $zipPath." }
+    # Files must sit at the root of the zip (index.html, not ./index.html).
+    # Windows PowerShell 5.1 has no $IsWindows, so also check for the Desktop edition.
+    $onWindows = ($PSVersionTable.PSEdition -eq "Desktop") -or $IsWindows
+    if ($onWindows) {
+        # Windows' own tar.exe (bsdtar) can write zip files; Git's tar cannot.
+        $tarExe = Join-Path $env:SystemRoot "System32\tar.exe"
+        if (-not (Test-Path $tarExe)) { $tarExe = "tar" }
+        $items = Get-ChildItem -Path $siteDir -Name
+        & $tarExe -a -c -f $zipPath -C $siteDir @items
+        if ($LASTEXITCODE -ne 0) { throw "tar failed to create $zipPath." }
+    } else {
+        # Linux and macOS: zip stores paths relative to the current folder.
+        Push-Location $siteDir
+        try {
+            & zip -r -q $zipPath .
+            if ($LASTEXITCODE -ne 0) { throw "zip failed to create $zipPath. Is the zip command installed?" }
+        }
+        finally {
+            Pop-Location
+        }
+    }
 
     Write-Host "Creating the Amplify deployment..."
     $deployment = Invoke-AwsJson @("amplify", "create-deployment", "--app-id", $appId, "--branch-name", $branchName)
