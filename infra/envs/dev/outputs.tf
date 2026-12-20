@@ -53,6 +53,16 @@ output "amplify_branch_name" {
   value       = module.frontend.branch_name
 }
 
+output "worker_name" {
+  description = "Name of the upload worker Lambda function."
+  value       = module.events.worker_name
+}
+
+output "dlq_url" {
+  description = "Dead-letter queue for uploads the worker could not process."
+  value       = module.events.dlq_url
+}
+
 output "github_actions_role_arn" {
   description = "ARN of the role GitHub Actions assumes (save it as the AWS_ROLE_ARN repository variable)."
   value       = module.github_oidc.role_arn
