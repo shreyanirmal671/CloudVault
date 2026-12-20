@@ -1,0 +1,145 @@
+name: Terraform PR checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform-pr.yml"
+
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+
+# One run at a time per pull request. Runs are never cancelled midway, so a
+# plan can't be killed while it holds the Terraform state lock.
+concurrency:
+  group: terraform-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/envs/dev
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - name: Log in to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-southeast-2
+
+      - name: Terraform fmt
+        id: fmt
+        working-directory: infra
+        run: terraform fmt -check -recursive
+
+      - name: Terraform init
+        id: init
+        run: terraform init -input=false
+
+      - name: Terraform validate
+        id: validate
+        run: terraform validate -no-color
+
+      - name: Terraform plan
+        id: plan
+        run: |
+          set +e
+          terraform plan -input=false -no-color 2>&1 | tee plan.txt
+          echo "exitcode=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Comment the plan on the pull request
+        if: ${{ always() && steps.plan.outcome != 'skipped' }}
+        uses: actions/github-script@v9
+        env:
+          FMT: ${{ steps.fmt.outcome }}
+          INIT: ${{ steps.init.outcome }}
+          VALIDATE: ${{ steps.validate.outcome }}
+          PLAN_EXIT: ${{ steps.plan.outputs.exitcode }}
+        with:
+          script: |
+            const fs = require("fs");
+            const marker = "<!-- terraform-plan:dev -->";
+            const maxLength = 60000; // GitHub comments are limited to 65,536 characters
+
+            let plan = fs.readFileSync("infra/envs/dev/plan.txt", "utf8");
+            if (plan.length > maxLength) {
+              // Keep the end: the "Plan: X to add, Y to change" summary is there.
+              plan = "... (plan trimmed, see the workflow log for the full output) ...\n" +
+                plan.slice(-maxLength);
+            }
+
+            const icon = (ok) => (ok ? "✅" : "❌");
+            const body = [
+              marker,
+              "### Terraform plan: `infra/envs/dev`",
+              "",
+              `${icon(process.env.FMT === "success")} fmt · ` +
+                `${icon(process.env.INIT === "success")} init · ` +
+                `${icon(process.env.VALIDATE === "success")} validate · ` +
+                `${icon(process.env.PLAN_EXIT === "0")} plan`,
+              "",
+              "<details><summary>Show plan</summary>",
+              "",
+              "```terraform",
+              plan,
+              "```",
+              "",
+              "</details>",
+              "",
+              `_Commit ${context.sha.slice(0, 7)}, run [#${context.runNumber}](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})_`,
+            ].join("\n");
+
+            // Update our earlier comment if there is one, so the PR keeps a single plan comment.
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find(
+              (c) => c.user.type === "Bot" && c.body.includes(marker),
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Fail if the plan failed
+        if: ${{ steps.plan.outputs.exitcode != '0' }}
+        run: |
+          echo "terraform plan failed; see the step above."
+          exit 1
+
+  checkov:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra
+          framework: terraform
+          quiet: true
+          soft_fail: false

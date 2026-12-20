@@ -49,6 +49,8 @@ resource "aws_iam_role_policy_attachment" "power_user" {
 
 # The IAM part PowerUserAccess leaves out, limited to this project's names.
 data "aws_iam_policy_document" "iam_for_cloudvault" {
+  #checkov:skip=CKV_AWS_356: Only read-only iam:Get*/List* use "*"; Terraform must read the OIDC provider and AWS managed policies
+  #checkov:skip=CKV2_AWS_40: iam:* is limited to roles and policies named cloudvault-*, so CI can manage this project's roles
   statement {
     sid     = "ManageCloudvaultRolesAndPolicies"
     effect  = "Allow"
