@@ -1,4 +1,4 @@
-variable "github_repo" {
-  description = "GitHub repository allowed to use the role, as owner/name (for example me/CloudVault)."
-  type        = string
+variable "allowed_subjects" {
+  description = "Patterns the GitHub OIDC token subject (sub) must match to use the role, for example repo:owner@123/name@456:*."
+  type        = list(string)
 }
