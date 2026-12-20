@@ -10,7 +10,7 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
-# Who may use the role: only workflows running in var.github_repo.
+# Who may use the role: only workflows whose token subject matches var.allowed_subjects.
 data "aws_iam_policy_document" "assume_role" {
   statement {
     effect  = "Allow"
@@ -30,7 +30,7 @@ data "aws_iam_policy_document" "assume_role" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:*"]
+      values   = var.allowed_subjects
     }
   }
 }
