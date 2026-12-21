@@ -72,6 +72,10 @@ module "compute" {
   vpc_id    = module.network.vpc_id
   subnet_id = module.network.public_subnet_ids[0]
 
+  bucket_arn    = module.storage.bucket_arn
+  table_arn     = module.database.table_arn
+  sns_topic_arn = module.events.downloads_topic_arn
+
   # The CI role must be allowed to manage instance profiles before this
   # module creates one (see the github-oidc module).
   depends_on = [module.github_oidc]

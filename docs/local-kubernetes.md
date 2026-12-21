@@ -94,3 +94,44 @@ The same steps are in the Makefile: `make kind-up`, `make kind-deploy`, `make ki
 - Images come from Amazon ECR; the EC2 instance role is allowed to pull them.
 - Use `STORAGE_BACKEND=aws` and `AUTH_MODE=cognito` (see `ci/aws-values.yaml`). Never expose
   dev auth on a public address.
+
+## Run on EC2 (k3s)
+
+The same chart on the k3s server from `infra/modules/compute`, with S3, DynamoDB, SNS and
+Cognito. The server has no inbound rules: everything goes through SSM Session Manager.
+You need the AWS CLI, the Session Manager plugin, Terraform, kubectl and helm on your laptop.
+
+1. **Start the instance** (it stops itself after about an hour of idling):
+
+   ```powershell
+   $id = terraform -chdir=infra/envs/dev output -raw k3s_instance_id
+   aws ec2 start-instances --instance-ids $id
+   ```
+
+2. **Install k3s once** (only the first time, or after the instance is replaced). Open a shell
+   with `aws ssm start-session --target $id` and run:
+
+   ```bash
+   curl -sfL https://get.k3s.io | sh -
+   ```
+
+3. **Deploy** with the images the "Deploy dev" workflow pushed for the latest commit on main:
+
+   ```powershell
+   .\infra\scripts\deploy-k3s.ps1            # or -Tag <commit SHA from main>
+   ```
+
+   The script fetches the kubeconfig, asks you to open the API tunnel in a second terminal,
+   creates the ECR pull secret (valid 12 hours) and runs `helm upgrade --install`.
+
+4. **Open the app** through a tunnel to the Traefik Ingress, then browse to http://localhost:3000:
+
+   ```powershell
+   aws ssm start-session --target $id --document-name AWS-StartPortForwardingSession --parameters portNumber=80,localPortNumber=3000
+   ```
+
+5. **Stop the instance** when you are done, so it stops using credits:
+
+   ```powershell
+   aws ec2 stop-instances --instance-ids $id
+   ```

@@ -23,6 +23,11 @@ output "ecr_repository_url" {
   value       = module.api.ecr_repository_url
 }
 
+output "frontend_ecr_repository_url" {
+  description = "URL to push the frontend (nginx) image to."
+  value       = module.api.frontend_ecr_repository_url
+}
+
 output "cognito_user_pool_id" {
   description = "ID of the Cognito user pool."
   value       = module.auth.user_pool_id
@@ -51,6 +56,11 @@ output "amplify_app_id" {
 output "amplify_branch_name" {
   description = "Amplify branch that serves the website."
   value       = module.frontend.branch_name
+}
+
+output "downloads_topic_arn" {
+  description = "SNS topic for download notifications."
+  value       = module.events.downloads_topic_arn
 }
 
 output "worker_name" {

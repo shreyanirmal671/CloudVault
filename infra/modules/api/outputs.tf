@@ -13,6 +13,11 @@ output "ecr_repository_url" {
   value       = aws_ecr_repository.backend.repository_url
 }
 
+output "frontend_ecr_repository_url" {
+  description = "URL to push the frontend (nginx) image to."
+  value       = aws_ecr_repository.frontend.repository_url
+}
+
 output "api_url" {
   description = "Base URL of the HTTP API."
   value       = aws_apigatewayv2_stage.default.invoke_url

@@ -18,3 +18,18 @@ variable "instance_type" {
   type        = string
   default     = "t3.small"
 }
+
+variable "bucket_arn" {
+  description = "ARN of the uploads bucket the backend pods may read and write."
+  type        = string
+}
+
+variable "table_arn" {
+  description = "ARN of the DynamoDB table the backend pods may read and write."
+  type        = string
+}
+
+variable "sns_topic_arn" {
+  description = "SNS topic the backend pods publish download notifications to."
+  type        = string
+}
