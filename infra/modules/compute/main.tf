@@ -68,6 +68,56 @@ resource "aws_iam_role_policy_attachment" "ecr_read" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
 }
 
+# The backend pods use this role through the metadata service (hop limit 2),
+# so it gets exactly the API's data permissions.
+data "aws_iam_policy_document" "data_access" {
+  statement {
+    sid    = "UploadObjects"
+    effect = "Allow"
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject",
+      "s3:PutObjectTagging",
+    ]
+    resources = ["${var.bucket_arn}/uploads/*"]
+  }
+
+  statement {
+    sid       = "ListBucket"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [var.bucket_arn]
+  }
+
+  statement {
+    sid    = "Table"
+    effect = "Allow"
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+      "dynamodb:DeleteItem",
+      "dynamodb:Query",
+      "dynamodb:BatchWriteItem",
+    ]
+    resources = [var.table_arn]
+  }
+
+  statement {
+    sid       = "DownloadNotifications"
+    effect    = "Allow"
+    actions   = ["sns:Publish"]
+    resources = [var.sns_topic_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "data_access" {
+  name   = "data-access"
+  role   = aws_iam_role.k3s.id
+  policy = data.aws_iam_policy_document.data_access.json
+}
+
 resource "aws_iam_instance_profile" "k3s" {
   name = local.name
   role = aws_iam_role.k3s.name

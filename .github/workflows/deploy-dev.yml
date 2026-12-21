@@ -52,6 +52,19 @@ jobs:
             app/backend
           docker push "$IMAGE"
 
+      - name: Build and push the backend image for k3s
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/cloudvault-backend:k8s-${{ github.sha }}
+        run: |
+          # The normal uvicorn image, for the Helm chart on the EC2 k3s server.
+          docker build \
+            --platform linux/amd64 \
+            --provenance=false \
+            -f app/backend/Dockerfile \
+            -t "$IMAGE" \
+            app/backend
+          docker push "$IMAGE"
+
       # ---------- Infrastructure ----------
       - uses: hashicorp/setup-terraform@v4
         with:
@@ -64,6 +77,19 @@ jobs:
       - name: Terraform apply
         working-directory: infra/envs/dev
         run: terraform apply -auto-approve -input=false -var="image_tag=${IMAGE_TAG}"
+
+      # After terraform apply: the cloudvault-frontend repository must exist first.
+      - name: Build and push the frontend image for k3s
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/cloudvault-frontend:${{ github.sha }}
+        run: |
+          docker build \
+            --platform linux/amd64 \
+            --provenance=false \
+            -f app/frontend/Dockerfile \
+            -t "$IMAGE" \
+            app/frontend
+          docker push "$IMAGE"
 
       # ---------- Frontend ----------
       - uses: actions/setup-node@v5
