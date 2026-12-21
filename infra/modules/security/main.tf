@@ -161,10 +161,68 @@ resource "aws_cloudtrail" "main" {
 # ---------- Security alerts ----------
 
 resource "aws_sns_topic" "alerts" {
+  #checkov:skip=CKV_AWS_26: CloudWatch alarms cannot publish to topics encrypted with the AWS managed SNS key, and a customer-managed key costs money
   name = "cloudvault-${var.env}-security-alerts"
+}
 
-  # AWS-managed key: free, unlike a customer-managed KMS key.
-  kms_master_key_id = "alias/aws/sns"
+# Who may publish: the account itself (SNS's default access) plus CloudWatch
+# alarms from this account whose names start with cloudvault-.
+data "aws_iam_policy_document" "alerts_topic" {
+  statement {
+    sid    = "AccountOwnerDefaultAccess"
+    effect = "Allow"
+    actions = [
+      "SNS:GetTopicAttributes",
+      "SNS:SetTopicAttributes",
+      "SNS:AddPermission",
+      "SNS:RemovePermission",
+      "SNS:DeleteTopic",
+      "SNS:Subscribe",
+      "SNS:ListSubscriptionsByTopic",
+      "SNS:Publish",
+    ]
+    resources = [aws_sns_topic.alerts.arn]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceOwner"
+      values   = [local.account_id]
+    }
+  }
+
+  statement {
+    sid       = "CloudWatchAlarms"
+    effect    = "Allow"
+    actions   = ["sns:Publish"]
+    resources = [aws_sns_topic.alerts.arn]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudwatch.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = ["arn:aws:cloudwatch:${local.region}:${local.account_id}:alarm:cloudvault-*"]
+    }
+  }
+}
+
+resource "aws_sns_topic_policy" "alerts" {
+  arn    = aws_sns_topic.alerts.arn
+  policy = data.aws_iam_policy_document.alerts_topic.json
 }
 
 resource "aws_sns_topic_subscription" "email" {
