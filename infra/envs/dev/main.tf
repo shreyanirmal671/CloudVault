@@ -58,6 +58,13 @@ module "events" {
   notification_email = var.notification_email
 }
 
+module "network" {
+  source = "../../modules/network"
+
+  env                   = var.env
+  availability_zone_ids = ["apse2-az1", "apse2-az2"]
+}
+
 module "github_oidc" {
   source = "../../modules/github-oidc"
 
