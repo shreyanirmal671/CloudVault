@@ -164,8 +164,11 @@ resource "aws_instance" "k3s" {
   }
 
   lifecycle {
-    # Canonical publishes a new image every few weeks; don't replace the server each time.
-    ignore_changes = [ami]
+    # ami: Canonical publishes a new image every few weeks; don't replace the server each time.
+    # associate_public_ip_address: the instance is stopped by hand (or by the idle alarm) to
+    # save credits, and a stopped instance has no public IP, so AWS reports false. Without
+    # this, Terraform would replace the server on every apply while it is stopped.
+    ignore_changes = [ami, associate_public_ip_address]
   }
 }
 
