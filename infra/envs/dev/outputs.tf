@@ -82,3 +82,13 @@ output "private_subnet_ids" {
   description = "IDs of the private subnets."
   value       = module.network.private_subnet_ids
 }
+
+output "k3s_instance_id" {
+  description = "ID of the k3s server (use it with SSM Session Manager)."
+  value       = module.compute.instance_id
+}
+
+output "k3s_role_name" {
+  description = "Name of the k3s server's IAM role."
+  value       = module.compute.role_name
+}
