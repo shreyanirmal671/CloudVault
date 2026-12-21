@@ -67,3 +67,18 @@ output "github_actions_role_arn" {
   description = "ARN of the role GitHub Actions assumes (save it as the AWS_ROLE_ARN repository variable)."
   value       = module.github_oidc.role_arn
 }
+
+output "vpc_id" {
+  description = "ID of the CloudVault VPC."
+  value       = module.network.vpc_id
+}
+
+output "public_subnet_ids" {
+  description = "IDs of the public subnets."
+  value       = module.network.public_subnet_ids
+}
+
+output "private_subnet_ids" {
+  description = "IDs of the private subnets."
+  value       = module.network.private_subnet_ids
+}
