@@ -33,3 +33,8 @@ variable "sns_topic_arn" {
   description = "SNS topic the backend pods publish download notifications to."
   type        = string
 }
+
+variable "user_pool_arn" {
+  description = "Cognito user pool the backend looks up a file owner's email in."
+  type        = string
+}

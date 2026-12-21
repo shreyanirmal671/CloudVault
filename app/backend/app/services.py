@@ -34,9 +34,11 @@ def build_services(settings: Settings) -> Services:
         blobs = LocalBlobStore(settings.local_data_dir)
         metadata = LocalMetadataStore(settings.local_data_dir / "cloudvault.db")
 
+    # Owners can only be subscribed by email when real Cognito users exist.
+    user_pool_id = settings.cognito_user_pool_id if settings.auth_mode == "cognito" else ""
     return Services(
         settings=settings,
         blobs=blobs,
         metadata=metadata,
-        notifier=build_notifier(settings.sns_topic_arn, settings.aws_region),
+        notifier=build_notifier(settings.sns_topic_arn, settings.aws_region, user_pool_id),
     )

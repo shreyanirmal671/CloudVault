@@ -23,10 +23,14 @@ export interface UploadInstructions {
   target: "api" | "s3";
 }
 
+export type NotificationStatus = "active" | "pending_confirmation" | "unavailable";
+
 export interface ShareLink {
   token: string;
   url: string;
   expires_at: string;
+  /** Whether the owner gets an email when the link is used. */
+  notifications: NotificationStatus;
 }
 
 export class ApiError extends Error {

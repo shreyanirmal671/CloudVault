@@ -33,8 +33,3 @@ variable "table_arn" {
   type        = string
 }
 
-variable "notification_email" {
-  description = "Email address that receives download notifications. Empty means no subscription."
-  type        = string
-  default     = ""
-}

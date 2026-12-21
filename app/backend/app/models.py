@@ -75,6 +75,9 @@ class ShareResponse(BaseModel):
     token: str
     url: str
     expires_at: datetime
+    # Download emails to the owner: active, pending_confirmation (they must click the
+    # link in the AWS confirmation email first) or unavailable.
+    notifications: Literal["active", "pending_confirmation", "unavailable"] = "unavailable"
 
 
 class ErrorResponse(BaseModel):

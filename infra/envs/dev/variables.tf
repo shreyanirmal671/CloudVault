@@ -29,7 +29,7 @@ variable "force_destroy" {
 }
 
 variable "notification_email" {
-  description = "Email for download notifications. Set by the GitHub variable NOTIFICATION_EMAIL (TF_VAR_notification_email), so the address never sits in the repo."
+  description = "Email for security alerts and CloudWatch alarms (download emails go to each file owner instead). Set by the GitHub variable NOTIFICATION_EMAIL (TF_VAR_notification_email), so the address never sits in the repo."
   type        = string
   default     = ""
 }
