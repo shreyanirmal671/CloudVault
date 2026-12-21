@@ -305,7 +305,7 @@ CloudVault/
 
 | | |
 |:---:|:---|
-| **Shreya Nirmal** | [GitHub](https://github.com/shreyanirmal671) |
+| **Shreya Nirmal** | [GitHub](https://github.com/shreyanirmal671) · [LinkedIn](https://www.linkedin.com/in/shreya-nirmal-6605043a9) |
 | **Vishvesh Sharma** | [GitHub](https://github.com/VishveshSharma2005) · [LinkedIn](https://www.linkedin.com/in/vishvesh-sharma-ai) |
 
 <div align="center">
