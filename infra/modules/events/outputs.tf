@@ -17,3 +17,8 @@ output "downloads_topic_arn" {
   description = "ARN of the SNS topic for download notifications."
   value       = aws_sns_topic.downloads.arn
 }
+
+output "dlq_name" {
+  description = "Name of the dead-letter queue (for CloudWatch metrics)."
+  value       = aws_sqs_queue.dlq.name
+}

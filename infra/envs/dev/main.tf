@@ -67,6 +67,18 @@ module "security" {
   notification_email = var.notification_email
 }
 
+module "monitoring" {
+  source = "../../modules/monitoring"
+
+  env                       = var.env
+  api_function_name         = module.api.lambda_name
+  worker_function_name      = module.events.worker_name
+  remediation_function_name = module.security.remediation_function_name
+  http_api_id               = module.api.api_id
+  dlq_name                  = module.events.dlq_name
+  alerts_topic_arn          = module.security.security_topic_arn
+}
+
 module "network" {
   source = "../../modules/network"
 
