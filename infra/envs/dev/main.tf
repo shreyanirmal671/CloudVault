@@ -65,6 +65,18 @@ module "network" {
   availability_zone_ids = ["apse2-az1", "apse2-az2"]
 }
 
+module "compute" {
+  source = "../../modules/compute"
+
+  env       = var.env
+  vpc_id    = module.network.vpc_id
+  subnet_id = module.network.public_subnet_ids[0]
+
+  # The CI role must be allowed to manage instance profiles before this
+  # module creates one (see the github-oidc module).
+  depends_on = [module.github_oidc]
+}
+
 module "github_oidc" {
   source = "../../modules/github-oidc"
 
