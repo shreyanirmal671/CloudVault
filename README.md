@@ -1,125 +1,346 @@
-# CloudVault
+<div align="center">
 
-**A secure file-sharing platform on AWS, deployed two ways: serverless and on Kubernetes, all built with Terraform and shipped through GitHub Actions.**
+# ☁️ CloudVault
 
-Users sign up, upload files, create share links that expire automatically, and get an email when someone downloads a file. The app is kept simple on purpose; the cloud architecture is the real project.
+**A secure file-sharing platform, built to show real hands-on AWS work:<br/>deployed two ways (serverless and Kubernetes), 100% Infrastructure as Code, shipped by keyless CI/CD, and protected by automated security.**
 
-> **Status:** 🚧 In progress. The app, Docker setup, Helm chart and CI run locally; nothing is deployed on AWS yet. See the [Roadmap](#roadmap) for what is done and what is next.
->
-> **Live demo:** _coming soon_ · **Demo video:** _coming soon_
+![AWS](https://img.shields.io/badge/AWS-Cloud-FF9900?logo=amazonwebservices&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-IaC-844FBA?logo=terraform&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-OIDC_CI%2FCD-2088FF?logo=githubactions&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/k3s-Kubernetes-326CE5?logo=kubernetes&logoColor=white)
+![Helm](https://img.shields.io/badge/Helm-Chart-0F1689?logo=helm&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Containers-2496ED?logo=docker&logoColor=white)
+![Python](https://img.shields.io/badge/FastAPI-Python_3.12-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)
+
+**Status:** ✅ Deployed on AWS (dev, `ap-southeast-2`) · built and rebuilt from Terraform · every merge deploys automatically
+
+</div>
 
 ---
 
-## Architecture
+## 📌 What it does
+
+Users **sign up**, **upload files**, get each file **checked automatically**, create **share links that expire on their own**, and receive an **email when someone downloads** their file.
+
+The app is kept small on purpose. **The cloud architecture is the real project:** networking, identity, serverless, events, containers, CI/CD, security automation and monitoring, all on AWS and all written as code.
+
+---
+
+## 📊 By the numbers
+
+| | |
+|---|---|
+| 🏗️ **11 Terraform modules**, 100+ AWS resources | The whole platform is destroyed and rebuilt from code with one command |
+| 🚀 **2 deployment tracks** | Serverless (Lambda) and containers (k3s on EC2), same code, same data |
+| 🔐 **0 stored AWS keys** | GitHub Actions logs in to AWS with OIDC and short-lived credentials |
+| 🛡️ **0 open inbound ports** | The EC2 server is reached only through SSM Session Manager |
+| 🤖 **Auto-remediation in minutes** | Public buckets are re-locked and world-open SSH/RDP rules are revoked automatically |
+| 🚨 **6 CloudWatch alarms** + dashboard | Lambda errors, API 5xx, p95 latency, stuck messages, all emailed |
+| ✅ **4 GitHub Actions workflows**, 76 backend tests | Tests, Terraform plan on every PR, Checkov security scan, automatic deploy with smoke test |
+| 💰 **Runs on the AWS Free plan** | No NAT gateway, pay-per-use services, an EC2 server that stops itself when idle |
+
+---
+
+## 🏛️ Architecture
+
+### Track A: Serverless (the main deployment)
 
 ```mermaid
 flowchart LR
-    U[Users / Browser] --> CF[CloudFront<br/>React site on S3]
-    CF --> APIGW[API Gateway<br/>Cognito JWT auth]
-    APIGW --> L[Lambda API<br/>FastAPI Docker image]
-    L --> S3[(S3<br/>file storage)]
-    L --> DDB[(DynamoDB<br/>metadata + expiring links)]
-    S3 -- upload event --> EB[EventBridge]
-    EB --> W[Worker Lambda<br/>check + tag]
-    W --> SNS[SNS<br/>email alerts]
-    W -. failures .-> DLQ[SQS dead-letter queue]
+    user(["👤 User / Browser"])
 
-    subgraph VPC [Custom VPC 10.0.0.0/16]
-        subgraph PUB [Public subnet]
-            EC2[EC2 Ubuntu<br/>k3s Kubernetes + Helm]
-        end
-        subgraph PRIV [Private subnet]
-            W
-        end
+    subgraph front["Frontend and identity"]
+        amp["AWS Amplify Hosting<br/>React + Vite SPA"]
+        cog["Amazon Cognito<br/>Hosted UI · OAuth code + PKCE"]
     end
 
-    GHA[GitHub Actions + Terraform<br/>OIDC, no stored AWS keys] -. deploys .-> L
-    GHA -. deploys .-> EC2
+    subgraph api["API"]
+        apigw["API Gateway<br/>HTTP API · access logs"]
+        lam["Lambda: FastAPI<br/>container image from ECR<br/>X-Ray tracing"]
+    end
+
+    subgraph data["Data"]
+        s3[("S3<br/>private · versioned · encrypted")]
+        ddb[("DynamoDB<br/>single table · TTL")]
+    end
+
+    subgraph events["Event-driven processing"]
+        eb["EventBridge"]
+        worker["Worker Lambda<br/>type + size check"]
+        dlq["SQS dead-letter queue"]
+        sns["SNS → email<br/>download alerts"]
+    end
+
+    user --> amp
+    user -- sign in --> cog
+    user -- "REST + JWT" --> apigw --> lam
+    user -- "presigned upload" --> s3
+    lam --> ddb
+    lam -- "presigned URLs" --> s3
+    lam -- "file downloaded" --> sns
+    s3 -- "Object Created" --> eb --> worker
+    worker --> ddb
+    worker -. "failed events" .-> dlq
 ```
 
-**Track A: serverless.** CloudFront → API Gateway → Lambda → S3 + DynamoDB, with an event pipeline (EventBridge → worker Lambda → SNS).
+**How a file moves through the system**
 
-**Track B: containers.** The same Docker image runs on k3s Kubernetes on an EC2 instance inside a custom VPC, deployed with Helm.
+1. The browser signs in through **Cognito** (authorization code flow with PKCE, no secret in the SPA).
+2. The API returns a **presigned S3 POST**, so the file goes **straight from the browser to S3**. File bytes never pass through Lambda.
+3. S3 emits **Object Created** to **EventBridge**, which runs the **worker Lambda**. It checks the real bytes (magic numbers, not just the extension) and the size, then marks the file **ready** or **rejected** in DynamoDB.
+4. The owner creates a **share link**: a random 192-bit token stored in DynamoDB with a **TTL**. The API also checks expiry itself, because TTL deletion can take hours.
+5. When someone opens the link, the API returns a **presigned GET** and publishes to **SNS**, which **emails the owner**.
 
-**Security and monitoring (whole account).** CloudTrail, an auto-remediation Lambda, CloudWatch dashboards and alarms, X-Ray tracing, and AWS Budgets.
+### Track B: Containers on Kubernetes
+
+```mermaid
+flowchart LR
+    laptop(["💻 Laptop<br/>kubectl + Helm"]) -- "SSM port forwarding<br/>no SSH · no open ports" --> ec2
+
+    subgraph vpc["Custom VPC 10.0.0.0/16 · 2 Availability Zones"]
+        subgraph pub["Public subnets"]
+            ec2["EC2 t3.small · Ubuntu 24.04<br/>k3s + Traefik Ingress<br/>Helm release: backend + frontend pods"]
+        end
+        priv["Private subnets<br/>no route to the internet"]
+        gwe["Gateway endpoints<br/>S3 · DynamoDB (free)"]
+    end
+
+    ec2 -- "pull images" --> ecr["Amazon ECR"]
+    ec2 --> gwe
+    gwe --> s3[("S3")]
+    gwe --> ddb[("DynamoDB")]
+```
+
+The **same FastAPI code** runs as a normal container, packaged as a **Helm chart** (Deployments, Services, Ingress, ConfigMap, Secret, HPA, a `helm test` hook). The pods use the **EC2 instance role** (IMDSv2) to reach the **same S3, DynamoDB, SNS and Cognito** as Track A.
+
+### Security and observability (whole account)
+
+```mermaid
+flowchart LR
+    call["Any AWS API call"] --> ct["CloudTrail<br/>multi-region trail"]
+    ct --> rules["EventBridge rules<br/>risky S3 / security group changes"]
+    rules --> rem["Remediation Lambda<br/>least privilege"]
+    rem -- "re-enable Block Public Access<br/>revoke 0.0.0.0/0 on 22 · 3389" --> fixed["✅ Fixed"]
+    rem --> alerts["SNS security alerts → email"]
+    cw["CloudWatch alarms<br/>Lambda errors · API 5xx · p95 · DLQ"] --> alerts
+    fl["VPC Flow Logs<br/>rejected traffic"] --> logs["CloudWatch Logs"]
+```
 
 ---
 
-## Tech stack
+## 🧰 What I built, layer by layer
+
+<details open>
+<summary><b>🏗️ Infrastructure as Code (Terraform)</b></summary>
+
+- **11 reusable modules:** `network`, `storage`, `database`, `auth`, `api`, `events`, `frontend`, `compute`, `github-oidc`, `security`, `monitoring`
+- **Remote state** in a versioned S3 bucket with **native S3 state locking** (no DynamoDB lock table)
+- **Default tags** (`Project`, `Env`, `ManagedBy`) on every resource
+- Proved **repeatability**: `terraform destroy` → `terraform apply` → the whole platform came back working
+- `lifecycle { ignore_changes }` where AWS changes things on its own (a stopped EC2 instance loses its public IP)
+</details>
+
+<details open>
+<summary><b>🚀 CI/CD (GitHub Actions)</b></summary>
+
+- **OIDC federation:** GitHub gets short-lived AWS credentials. The IAM trust policy only accepts this repository, matched by owner and repo **IDs** (GitHub's newer, rename-safe subject format)
+- **On every pull request:** pytest + ruff, ESLint + TypeScript + build, Docker builds, `helm lint`, `terraform fmt / validate / plan` (the **plan is posted as a PR comment**), and a **Checkov** security scan
+- **On merge to `main`:** build and push images to ECR (tagged with the commit SHA) → `terraform apply` → build and deploy the React app to Amplify → **smoke test** `/api/health`
+- `concurrency` group, so two deploys never run at the same time
+</details>
+
+<details open>
+<summary><b>⚡ Serverless and event-driven</b></summary>
+
+- **One container image, three Lambdas** (API, upload worker, security remediation). Only the `CMD` changes
+- **API Gateway HTTP API** with a Lambda proxy integration and access logs
+- **EventBridge** rule on S3 `Object Created` → worker Lambda with **retries**, a **max event age**, and an **SQS dead-letter queue** (plus a Lambda on-failure destination), so no event is lost silently
+- **SNS** for download emails and security alerts
+</details>
+
+<details open>
+<summary><b>☸️ Containers and Kubernetes</b></summary>
+
+- Docker images run as **non-root** with a **read-only root filesystem** and all Linux capabilities dropped
+- **Helm chart** with liveness/readiness probes, a config checksum that rolls pods on change, an optional HPA, and guards that refuse settings which cannot work
+- Tested on a local **kind** cluster first (free), including **self-healing**: a deleted pod was replaced in 7 seconds
+- Deployed on **k3s on EC2**, installed and managed only through **SSM**, with images pulled from **ECR**
+</details>
+
+<details open>
+<summary><b>🌐 Networking</b></summary>
+
+- **Custom VPC** `10.0.0.0/16` across **2 Availability Zones**: 2 public and 2 private subnets
+- **No NAT gateway** (it would cost ~$32/month): **free S3 and DynamoDB gateway endpoints** instead
+- The **default security group is locked down** (no rules)
+- EC2 security group: **no inbound rules at all**, outbound 80/443 only
+</details>
+
+<details open>
+<summary><b>🔐 Security</b></summary>
+
+- **Least privilege everywhere:** one IAM role per Lambda, scoped to the exact bucket prefix (`uploads/*`), table and topic
+- **S3:** Block Public Access, ACLs disabled, versioning, SSE-S3 with bucket keys, lifecycle rules, CORS only for known origins
+- **Uploads:** the presigned policy pins the object key, content type and size range; object keys never contain user input
+- **EC2:** IMDSv2 required, encrypted disk, access only through **SSM Session Manager** (no SSH keys)
+- **CloudTrail** (management events, multi-region, log file validation) + **automatic remediation** of risky changes
+- **Checkov** on every PR, **ECR image scanning** on push, no secrets in the repository (configuration comes from Terraform outputs and GitHub variables)
+</details>
+
+<details open>
+<summary><b>📈 Observability and cost control</b></summary>
+
+- **CloudWatch dashboard:** API requests, 4xx/5xx, latency (p50/p95), Lambda invocations, errors and duration, dead-letter queue depth, alarm status
+- **6 alarms** (Lambda errors ×3, API 5xx, API p95 latency, DLQ not empty), all emailed through SNS
+- **X-Ray tracing** on all Lambdas, **structured JSON logs** with a request ID, log retention set on every log group
+- **VPC Flow Logs** for rejected traffic only (keeps them tiny)
+- **Credit protector:** a CloudWatch alarm **stops the EC2 server by itself** after about an hour of idling
+- **AWS Budget** alert for any unexpected spend
+</details>
+
+---
+
+## 🛠️ Tech stack
 
 | Area | Tools |
-| --- | --- |
-| App | Python, FastAPI, React |
-| Containers | Docker, docker-compose, Amazon ECR |
-| Serverless | AWS Lambda, API Gateway, EventBridge, SNS, SQS |
-| Storage and data | Amazon S3, DynamoDB (TTL) |
-| Identity and security | Amazon Cognito, IAM (least privilege), CloudTrail, SSM Session Manager |
-| Networking | VPC, public/private subnets, security groups, gateway endpoints, VPC Flow Logs, CloudFront |
-| Compute and Kubernetes | EC2 (Ubuntu), k3s, Helm |
-| Infrastructure as Code | Terraform (modules, remote state in S3, dev/prod environments) |
-| CI/CD | GitHub Actions, OIDC, Checkov |
-| Monitoring and cost | CloudWatch, X-Ray, AWS Budgets, cost-allocation tags |
+|---|---|
+| **Cloud** | AWS: Lambda, API Gateway, S3, DynamoDB, Cognito, Amplify Hosting, ECR, EventBridge, SNS, SQS, EC2, VPC, IAM, CloudTrail, CloudWatch, X-Ray, Systems Manager |
+| **Infrastructure as Code** | Terraform (modules, S3 remote state with locking) |
+| **CI/CD** | GitHub Actions, OIDC, Checkov |
+| **Containers** | Docker, Kubernetes (k3s, kind), Helm, Traefik |
+| **Backend** | Python 3.12, FastAPI, Mangum, boto3, pytest + moto |
+| **Frontend** | React, TypeScript, Vite, nginx |
 
 ---
 
-## Features
+## 🧯 Real problems I solved
 
-- Sign-up and login with Amazon Cognito
-- Direct-to-S3 uploads with presigned URLs (files never pass through Lambda)
-- Share links that expire automatically using DynamoDB TTL
-- Email notification when a shared file is downloaded
-- Event-driven processing of every upload, with a dead-letter queue for failures
-- Automatic fixes for risky changes: public S3 buckets are locked again, and 0.0.0.0/0 rules on ports 22/3389 are removed
-- Every resource created from code with Terraform; every change deployed by GitHub Actions
+Every one of these came up during the build, and each taught me something about how AWS behaves in practice.
 
----
+| Problem | How I found it | Fix |
+|---|---|---|
+| **GitHub OIDC login was denied** (`Not authorized to perform sts:AssumeRoleWithWebIdentity`) | Read the failed call in **CloudTrail**: GitHub's token subject now includes owner and repo IDs | Updated the IAM trust policy to the new, rename-safe subject format |
+| **A deploy removed resources it shouldn't have** | `terraform apply` from `main` while a PR with those resources was still open | Merge first, branch from `main`, let CI be the only thing that applies |
+| **The deploy role locked itself out** | An old trust policy from `main` was re-applied by the pipeline, so the next run couldn't log in | One manual apply to restore trust, then CI took over again |
+| **Terraform kept recreating the EC2 server** | The plan showed `associate_public_ip_address = false -> true # forces replacement`: stopping an instance releases its public IP | `lifecycle { ignore_changes = [associate_public_ip_address] }` |
+| **CloudWatch alarms sent no email** | Alarm history showed `Failed to execute action` on the SNS topic | The AWS-managed SNS key can't be used by CloudWatch: switched the topic's encryption and added a topic policy for `cloudwatch.amazonaws.com` |
+| **CloudFront was blocked on a new account** | Account verification required by AWS Support | Hosted the React app on **AWS Amplify Hosting** instead, and automated the zip deploy |
+| **The Lambda couldn't run the image** | The function was created as `arm64`, but the image was built for `amd64` | Switched the function to `x86_64`; images are built for `linux/amd64` with provenance disabled, because Lambda rejects image indexes |
 
-## Key design decisions
-
-| Decision | Why |
-| --- | --- |
-| Presigned S3 uploads | Large files go straight to S3: faster, cheaper, and nothing for Lambda to time out on |
-| Gateway endpoints instead of a NAT Gateway | Private subnets reach S3 and DynamoDB for free instead of paying for a NAT Gateway every hour |
-| GitHub OIDC instead of AWS access keys | No long-lived secrets stored in GitHub; each run gets a short-lived role |
-| SSM Session Manager instead of SSH | Port 22 stays closed; access is controlled and logged through IAM |
-| Same Docker image on Lambda and k3s | Lets us compare serverless and Kubernetes on cost, scaling and effort |
-| Separate dev and prod environments | Changes are tested in dev before a manually approved prod deploy |
-
-More detail in [`docs/decisions.md`](docs/decisions.md).
+More decisions and the alternatives I considered are in [`docs/decisions.md`](docs/decisions.md).
 
 ---
 
-## Repository structure
+## 📸 Screenshots
 
+### The app
+
+<table>
+<tr>
+<td width="60%"><img src="docs/screenshots/01-Live-App.jpeg" alt="CloudVault running on Amplify"/></td>
+<td><img src="docs/screenshots/03-Phone-2.jpeg" width="200" alt="CloudVault on a phone"/> <img src="docs/screenshots/04-Phone.jpeg" width="200" alt="CloudVault on a phone"/></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/02-Live-App.jpeg" alt="Uploaded file marked ready"/></td>
+</tr>
+</table>
+
+### Serverless on AWS
+
+| Lambda (container image) | Least-privilege IAM policy |
+|---|---|
+| ![Lambda](docs/screenshots/05-Lambda.jpeg) | ![IAM](docs/screenshots/06-IAM.jpeg) |
+| **S3: versioning + encryption** | **S3: uploaded objects** |
+| ![S3](docs/screenshots/07-S3-Bucket.jpeg) | ![S3 objects](docs/screenshots/08-S3-Bucket.jpeg) |
+| **DynamoDB single table** | **API health through API Gateway** |
+| ![DynamoDB](docs/screenshots/09-DynamoDB.jpeg) | ![API health](docs/screenshots/10-API-Health.jpeg) |
+
+### Infrastructure as Code and CI/CD
+
+| `terraform destroy` | `terraform apply` rebuilds everything |
+|---|---|
+| ![Destroy](docs/screenshots/11-destroyed-terraform.jpeg) | ![Rebuild](docs/screenshots/12-rebuilt-resources-terraform.jpeg) |
+| **The rebuilt platform working again** | **GitHub Actions logged in to AWS with OIDC** |
+| ![Proof](docs/screenshots/13-proof-build-resouces.jpeg) | ![OIDC](docs/screenshots/14-github-oidc-login.jpeg) |
+
+### Networking and Kubernetes
+
+| Custom VPC | No SSH: SSM Session Manager |
+|---|---|
+| ![VPC](docs/screenshots/16-VPC-dashboard.jpeg) | ![SSM](docs/screenshots/17-ssm-session.jpeg) |
+| **k3s installed on EC2** | **Helm release running** |
+| ![k3s](docs/screenshots/20-k3s-installed.jpeg) | ![Pods](docs/screenshots/18-app-kubernetes.jpeg) |
+| **Self-healing: a deleted pod replaced in 7 s** | |
+| ![Self-healing](docs/screenshots/19-self-healing.jpeg) | |
+
+### Security, monitoring and alerts
+
+| CloudWatch dashboard | |
+|---|---|
+| ![Dashboard](docs/screenshots/22-cloudwatch-dashboard.jpeg) | ![Dashboard](docs/screenshots/23-cloudwatch-dashboard-2.jpeg) |
+
+<table>
+<tr>
+<th>Auto-remediation: open SSH revoked</th>
+<th>CloudWatch alarm email</th>
+<th>Download notification</th>
+</tr>
+<tr>
+<td><img src="docs/screenshots/21-security-autofixed-email.jpeg" width="230" alt="Security auto-remediation email"/></td>
+<td><img src="docs/screenshots/24-cloudwatch-alarm-email.jpeg" width="230" alt="CloudWatch alarm email"/></td>
+<td><img src="docs/screenshots/15-noti-download-file.jpeg" width="230" alt="Download notification email"/></td>
+</tr>
+</table>
+
+---
+
+## 🚀 Deploy it
+
+**Requirements:** an AWS account, AWS CLI v2, Terraform ≥ 1.10, Docker, and (for Track B) kubectl, Helm and the Session Manager plugin.
+
+**1. One-time setup**
+
+```bash
+# A versioned S3 bucket for Terraform state (the only thing created by hand)
+aws s3api create-bucket --bucket <state-bucket> --region ap-southeast-2 \
+  --create-bucket-configuration LocationConstraint=ap-southeast-2
+aws s3api put-bucket-versioning --bucket <state-bucket> \
+  --versioning-configuration Status=Enabled
 ```
-cloudvault/
-├── app/
-│   ├── backend/                FastAPI API (Python 3.12)
-│   │   ├── app/                routes, auth, settings, storage interfaces (local + AWS)
-│   │   ├── workers/            upload worker Lambda (S3 event → check → tag)
-│   │   ├── security/           auto-remediation Lambda (CloudTrail events)
-│   │   ├── tests/              pytest + moto (fake AWS), 80% coverage gate
-│   │   ├── Dockerfile          Uvicorn image for docker-compose and Kubernetes
-│   │   └── Dockerfile.lambda   Lambda image (API, worker and remediation handlers)
-│   └── frontend/               React + Vite + TypeScript page, served by nginx
-├── infra/                      Terraform (AWS phase, not written yet)
-├── k8s/
-│   └── helm/cloudvault/        Helm chart: Deployments, Services, Ingress, ConfigMap, Secret, HPA
-├── .github/workflows/ci.yml    lint, tests, frontend build, Docker builds, helm lint
-├── docs/                       design decisions, API reference, local Kubernetes guide
-├── docker-compose.yml
-├── Makefile                    make dev / test / lint / build / kind-up / kind-deploy
-└── README.md
+
+**2. Build everything**
+
+```bash
+cd infra/envs/dev
+terraform init
+terraform apply        # VPC, S3, DynamoDB, Cognito, ECR, Lambdas, API Gateway, Amplify, alarms...
 ```
+
+Then push the backend image to ECR and deploy the website with `infra/scripts/deploy-frontend.ps1`.
+
+**3. After that, it's automatic**
+
+Open a pull request → review the Terraform plan comment and checks → merge → GitHub Actions deploys and smoke-tests it.
+
+**Track B (Kubernetes on EC2)**
+
+```bash
+aws ec2 start-instances --instance-ids <k3s-instance-id>
+# Install k3s once, through Session Manager: curl -sfL https://get.k3s.io | sudo sh -
+pwsh infra/scripts/deploy-k3s.ps1        # kubeconfig over SSM, ECR pull secret, helm upgrade --install
+aws ec2 stop-instances --instance-ids <k3s-instance-id>
+```
+
+Step-by-step guide: [`docs/local-kubernetes.md`](docs/local-kubernetes.md).
+
+**Tear down:** `terraform destroy`
 
 ---
 
-## Run it locally
+## 💻 Run it locally
 
-Everything runs on a laptop for free: files are stored on disk, metadata in SQLite, and login
-is a simple dev mode (pick any user name). No AWS account is needed.
-
-**With Docker** (Docker Desktop and Git):
+Everything runs on a laptop for free: files on disk, metadata in SQLite, and a simple dev login. No AWS account needed.
 
 ```bash
 git clone https://github.com/shreyanirmal671/CloudVault.git
@@ -130,91 +351,71 @@ docker compose up --build
 - Web page: http://localhost:3000
 - API docs: http://localhost:8000/docs
 
-Data is kept in the `cloudvault-data` volume; `docker compose down -v` wipes it.
-
-**Without Docker** (Python 3.12 and Node.js LTS), in two terminals:
-
-```bash
-# API on http://localhost:8000
-cd app/backend
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
-uvicorn app.main:create_app --factory --reload
-
-# Web page on http://localhost:5173
-cd app/frontend
-npm ci && npm run dev
-```
-
-**Tests and checks:**
+**Tests and checks**
 
 ```bash
 cd app/backend && pytest && ruff check . && ruff format --check .
 cd app/frontend && npm run lint && npm run typecheck && npm run build
 ```
 
-**Kubernetes on the laptop** with kind and Helm: see [`docs/local-kubernetes.md`](docs/local-kubernetes.md).
-
-API reference with examples: [`docs/api.md`](docs/api.md).
+**Local Kubernetes** with kind and Helm: [`docs/local-kubernetes.md`](docs/local-kubernetes.md) · **API reference:** [`docs/api.md`](docs/api.md)
 
 ---
 
-## Deploy to AWS
+## 📁 Repository structure
 
-> Coming in the AWS phase: the Terraform in `infra/` is not written yet. The steps below are the plan.
-
-Requirements: an AWS account, AWS CLI v2 and Terraform.
-
-```bash
-cd infra/envs/dev
-terraform init
-terraform plan
-terraform apply
+```
+CloudVault/
+├── app/
+│   ├── backend/                FastAPI API, upload worker and security remediation (Python 3.12)
+│   │   ├── Dockerfile          Uvicorn image for docker-compose and Kubernetes
+│   │   └── Dockerfile.lambda   One Lambda image for the API, worker and remediation handlers
+│   └── frontend/               React + TypeScript + Vite, served by nginx
+├── infra/
+│   ├── modules/                network · storage · database · auth · api · events · frontend
+│   │                           compute · github-oidc · security · monitoring
+│   ├── envs/dev/               the dev environment (S3 remote state)
+│   └── scripts/                deploy-frontend.ps1 · deploy-k3s.ps1
+├── k8s/helm/cloudvault/        Helm chart
+├── .github/workflows/          ci · terraform-pr · deploy-dev · aws-oidc-test
+├── docs/                       design decisions, API reference, Kubernetes guide, screenshots
+└── docker-compose.yml          local run (+ docker-compose.aws.yml to use real AWS)
 ```
 
-Remove everything when finished:
+---
 
-```bash
-terraform destroy
-```
+## 💰 Cost
 
-After the first setup, deployments run automatically: a pull request runs the tests, `terraform plan` and a Checkov security scan; merging to `main` deploys to dev; prod needs a manual approval.
+Built to run on the **AWS Free plan**:
+
+- Serverless services (Lambda, API Gateway, DynamoDB on-demand, SNS, SQS) cost only when used
+- **No NAT gateway**: free gateway endpoints instead
+- The EC2 server is stopped when not in use, and **an alarm stops it automatically** after an idle hour
+- CloudTrail management events only, short log retention, REJECT-only flow logs, ECR keeps the last 10 images
 
 ---
 
-## Cost
+## 🗺️ Roadmap
 
-The project is designed to run at or near **$0** on the AWS Free plan.
+- [x] App + Docker running locally (`v0.1-local-app`)
+- [x] Serverless deployment on AWS, built by hand first (`v0.2-aws-manual`)
+- [x] Everything rewritten in Terraform, with OIDC CI/CD and automatic deploys (`v1.0-terraform-cicd`)
+- [x] Event-driven processing: EventBridge, worker Lambda, SQS DLQ, SNS emails (`v1.1-events`)
+- [x] Custom VPC, EC2 and k3s Kubernetes with Helm (`v1.2-kubernetes`)
+- [x] CloudTrail, auto-remediation, CloudWatch alarms, dashboard and flow logs
+- [ ] Demo video
 
-- Serverless services only cost money when they are used
-- No NAT Gateway (gateway endpoints are used instead)
-- The EC2 instance is stopped when not in use
-- An AWS Budget alert at $1 warns before any real spending
-
----
-
-## Roadmap
-
-- [x] Project setup and repository structure
-- [ ] Phase 1: FastAPI app and web page running locally in Docker (`v0.1-local-app`)
-- [ ] Phase 2: Serverless deployment on AWS, built by hand (`v0.2-aws-manual`)
-- [ ] Phase 3: Full infrastructure in Terraform (dev and prod)
-- [ ] Phase 4: CI/CD with GitHub Actions and OIDC (`v1.0-terraform-cicd`)
-- [ ] Phase 5: Event-driven processing with EventBridge, SNS and SQS (`v1.1-events`)
-- [ ] Phase 6: Custom VPC, EC2 and k3s Kubernetes with Helm (`v1.2-vpc-k8s`)
-- [ ] Phase 7: Security auto-remediation and monitoring
-- [ ] Phase 8: Demo video and final documentation (`v2.0-release`)
+**What I'd add with a budget:** GuardDuty, Security Hub, AWS Config rules, AWS WAF, customer-managed KMS keys, CloudFront in front of the site, and a separate prod environment with a manual approval step.
 
 ---
 
-## Team
-
-- **Vishvesh Sharma**: [GitHub](https://github.com/VishveshSharma2005) · [LinkedIn](https://www.linkedin.com/in/vishvesh-sharma-ai)
+## 👥 Team
 
 - **Shreya Nirmal**: [GitHub](https://github.com/shreyanirmal671)
+- **Vishvesh Sharma**: [GitHub](https://github.com/VishveshSharma2005) · [LinkedIn](https://www.linkedin.com/in/vishvesh-sharma-ai)
 
 ---
 
-## License
+## 📄 License
 
 MIT
