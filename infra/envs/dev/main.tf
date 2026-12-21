@@ -58,6 +58,15 @@ module "events" {
   notification_email = var.notification_email
 }
 
+module "security" {
+  source = "../../modules/security"
+
+  env                = var.env
+  image_tag          = var.image_tag
+  ecr_repository_url = module.api.ecr_repository_url
+  notification_email = var.notification_email
+}
+
 module "network" {
   source = "../../modules/network"
 

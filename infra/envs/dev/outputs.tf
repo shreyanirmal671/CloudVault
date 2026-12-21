@@ -102,3 +102,18 @@ output "k3s_role_name" {
   description = "Name of the k3s server's IAM role."
   value       = module.compute.role_name
 }
+
+output "trail_bucket_name" {
+  description = "Bucket that stores the CloudTrail log files."
+  value       = module.security.trail_bucket_name
+}
+
+output "security_topic_arn" {
+  description = "SNS topic for security alerts."
+  value       = module.security.security_topic_arn
+}
+
+output "remediation_function_name" {
+  description = "Name of the remediation Lambda function."
+  value       = module.security.remediation_function_name
+}
