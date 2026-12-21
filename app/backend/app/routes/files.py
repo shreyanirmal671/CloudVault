@@ -187,8 +187,18 @@ def share_file(
         )
     )
     log.info("share link created", extra={"file_id": file_id, "ttl_hours": ttl_hours})
+
+    # Subscribe the owner's email to their download notifications. A problem here
+    # must never stop the link from being created.
+    try:
+        notifications = services.notifier.ensure_owner_subscribed(user.id)
+    except Exception:
+        log.exception("could not subscribe the owner to download notifications")
+        notifications = "unavailable"
+
     return ShareResponse(
         token=token,
         url=f"{api_base_url(request, services)}/api/s/{token}",
         expires_at=datetime.fromtimestamp(expires_at, UTC),
+        notifications=notifications,
     )

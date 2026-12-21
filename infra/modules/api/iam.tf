@@ -70,6 +70,37 @@ data "aws_iam_policy_document" "data_access" {
     actions   = ["sns:Publish"]
     resources = [var.sns_topic_arn]
   }
+
+  # When a user shares a file, the backend subscribes their own email to the
+  # topic, with a filter policy so they only get emails about their own files.
+  statement {
+    sid       = "FindOwnerSubscription"
+    effect    = "Allow"
+    actions   = ["sns:ListSubscriptionsByTopic"]
+    resources = [var.sns_topic_arn]
+  }
+
+  statement {
+    sid       = "SubscribeOwnerEmail"
+    effect    = "Allow"
+    actions   = ["sns:Subscribe"]
+    resources = [var.sns_topic_arn]
+
+    # Email only: the role cannot point the topic at a queue, URL or function.
+    condition {
+      test     = "StringEquals"
+      variable = "sns:Protocol"
+      values   = ["email"]
+    }
+  }
+
+  # Look up the owner's email address by their Cognito "sub".
+  statement {
+    sid       = "FindOwnerEmail"
+    effect    = "Allow"
+    actions   = ["cognito-idp:ListUsers"]
+    resources = [var.user_pool_arn]
+  }
 }
 
 resource "aws_iam_role_policy" "data_access" {

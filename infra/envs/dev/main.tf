@@ -43,6 +43,7 @@ module "api" {
   cognito_client_id    = module.auth.client_id
   cors_origins         = ["http://localhost:3000", module.frontend.frontend_url]
   sns_topic_arn        = module.events.downloads_topic_arn
+  user_pool_arn        = module.auth.user_pool_arn
 }
 
 module "events" {
@@ -55,7 +56,6 @@ module "events" {
   bucket_arn         = module.storage.bucket_arn
   table_name         = module.database.table_name
   table_arn          = module.database.table_arn
-  notification_email = var.notification_email
 }
 
 module "security" {
@@ -96,6 +96,7 @@ module "compute" {
   bucket_arn    = module.storage.bucket_arn
   table_arn     = module.database.table_arn
   sns_topic_arn = module.events.downloads_topic_arn
+  user_pool_arn = module.auth.user_pool_arn
 
   # The CI role must be allowed to manage instance profiles before this
   # module creates one (see the github-oidc module).

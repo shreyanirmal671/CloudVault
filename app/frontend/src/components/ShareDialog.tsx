@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Api, ShareLink, VaultFile } from "../api";
+import type { Api, NotificationStatus, ShareLink, VaultFile } from "../api";
 import { formatDate } from "../format";
 import Modal from "./Modal";
 
@@ -16,6 +16,13 @@ const EXPIRY_OPTIONS = [
   { hours: 72, label: "3 days" },
   { hours: 168, label: "7 days" },
 ];
+
+const NOTIFICATION_TEXT: Record<NotificationStatus, string | null> = {
+  active: "You get an email each time it is used.",
+  pending_confirmation:
+    "Check your email and click Confirm subscription in the message from AWS to get an email each time it is used.",
+  unavailable: null,
+};
 
 export default function ShareDialog({ api, file, onClose, onError }: Props) {
   const [hours, setHours] = useState(24);
@@ -60,8 +67,8 @@ export default function ShareDialog({ api, file, onClose, onError }: Props) {
             </div>
           </label>
           <p className="muted">
-            Expires <strong>{formatDate(link.expires_at)}</strong>. You get a notification each
-            time it is used.
+            Expires <strong>{formatDate(link.expires_at)}</strong>.
+            {NOTIFICATION_TEXT[link.notifications] && ` ${NOTIFICATION_TEXT[link.notifications]}`}
           </p>
           <div className="modal-actions">
             <button className="btn" onClick={onClose}>

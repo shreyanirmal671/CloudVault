@@ -143,10 +143,17 @@ def test_download_redirects_to_presigned_get_and_notifies_sns() -> None:
     messages = published_messages(queue_url)
     assert len(messages) == 1
     assert messages[0]["Subject"] == "CloudVault: report.pdf was downloaded"
-    payload = json.loads(messages[0]["Message"])
-    assert payload["event"] == "file_downloaded"
-    assert payload["owner_id"] == "alice"
-    assert payload["file_id"] == file_id
+    # SNS filter policies route the email to the owner by this attribute.
+    assert messages[0]["MessageAttributes"]["owner_id"] == {"Type": "String", "Value": "alice"}
+    # The owner gets a friendly plain-text email, not JSON, and never the link itself.
+    body = messages[0]["Message"]
+    assert 'downloaded your file "report.pdf"' in body
+    assert "1 time in total" in body
+    assert "Link expires:" in body
+    assert "UTC" in body
+    assert token not in body
+    assert "/api/s/" not in body
+    assert not body.lstrip().startswith("{")
 
 
 @pytest.mark.usefixtures("aws")

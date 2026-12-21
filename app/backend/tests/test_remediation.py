@@ -20,7 +20,14 @@ class RecordingNotifier(Notifier):
     def __init__(self) -> None:
         self.messages: list[tuple[str, dict[str, Any]]] = []
 
-    def publish(self, subject: str, message: dict[str, Any]) -> None:
+    def publish(
+        self,
+        subject: str,
+        message: dict[str, Any],
+        *,
+        owner_id: str | None = None,
+        text: str | None = None,
+    ) -> None:
         self.messages.append((subject, message))
 
 
