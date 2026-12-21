@@ -13,6 +13,10 @@ A secure file-sharing platform engineered on AWS, deployed through two independe
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
+[![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-...)](https://main.dup1o8pkapzxr.amplifyapp.com)
+
+18  <sub>Sign in → Sign up → verify your email → upload and share a file</sub>
+
 </div>
 
 ---
