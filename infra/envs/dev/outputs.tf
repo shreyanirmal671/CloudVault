@@ -117,3 +117,8 @@ output "remediation_function_name" {
   description = "Name of the remediation Lambda function."
   value       = module.security.remediation_function_name
 }
+
+output "dashboard_url" {
+  description = "Link to the CloudVault CloudWatch dashboard."
+  value       = module.monitoring.dashboard_url
+}

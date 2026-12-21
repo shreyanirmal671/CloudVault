@@ -27,3 +27,8 @@ output "lambda_name" {
   description = "Name of the API Lambda function."
   value       = aws_lambda_function.api.function_name
 }
+
+output "api_id" {
+  description = "ID of the HTTP API (for CloudWatch metrics)."
+  value       = aws_apigatewayv2_api.api.id
+}
