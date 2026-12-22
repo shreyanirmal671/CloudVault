@@ -314,4 +314,3 @@ CloudVault/
 
 </div>
 
-**Want to try it? Use the live website here:** https://main.dup1o8pkapzxr.amplifyapp.com
